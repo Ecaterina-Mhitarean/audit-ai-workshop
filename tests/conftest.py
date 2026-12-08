@@ -1,11 +1,23 @@
 """Fixtures shared across the suite."""
 
+import os
 from datetime import timedelta
 
 import pytest
+from hypothesis import HealthCheck, settings
 
 from accountsync.auth import Token
 from tests.helpers import stamp
+
+settings.register_profile("dev", max_examples=50)
+settings.register_profile(
+    "ci",
+    max_examples=1000,
+    deadline=None,  # network fakes, sleeps
+    suppress_health_check=[HealthCheck.too_slow],
+    derandomize=False,  # let CI find new failures
+)
+settings.load_profile(os.environ.get("HYPOTHESIS_PROFILE", "dev"))
 
 
 @pytest.fixture

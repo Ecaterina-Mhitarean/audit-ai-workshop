@@ -43,18 +43,30 @@ jobs:
         run: uv run ruff format --check --diff .
 
   test:
-    name: Test (py${{ matrix.python-version }} / ${{ matrix.os }})
+    name: Test (py${{ matrix.python-version }} / ${{ matrix.os }} / ${{ matrix.tz || 'default tz' }})
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-latest]
         python-version: ["3.11", "3.12", "3.13", "3.14"]
+        tz: ["UTC"]
         include:
+          - os: ubuntu-latest
+            python-version: "3.13"
+            tz: "Asia/Tokyo"
+          - os: ubuntu-latest
+            python-version: "3.13"
+            tz: "America/Los_Angeles"
+          - os: ubuntu-latest
+            python-version: "3.13"
+            tz: "Asia/Kathmandu"
           - os: macos-latest
             python-version: "3.13"
           - os: windows-latest
             python-version: "3.13"
+    env:
+      TZ: ${{ matrix.tz }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -72,11 +84,19 @@ jobs:
       - name: Run tests
         run: uv run pytest --cov --cov-report=xml --junitxml=junit.xml
 
+      - name: Artifact name
+        if: always()
+        id: artifact
+        shell: bash
+        env:
+          PYTHON_VERSION: ${{ matrix.python-version }}
+        run: echo "name=junit-${RUNNER_OS,,}-py${PYTHON_VERSION}-${TZ:-default}" | tr / - >> "$GITHUB_OUTPUT"
+
       - name: Upload test results
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
-          name: junit-${{ matrix.os }}-py${{ matrix.python-version }}
+          name: ${{ steps.artifact.outputs.name }}
           path: junit.xml
           if-no-files-found: ignore
 
